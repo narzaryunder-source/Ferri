@@ -1,0 +1,55 @@
+name: Build Ferri Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-ferri-apk.yml'
+permissions:
+  contents: write
+concurrency:
+  group: ferri-android-apk
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: engine/go.mod
+          cache-dependency-path: engine/go.sum
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.4'
+          channel: stable
+      - name: Install Android NDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "ndk;28.2.13676358" "platforms;android-36" "build-tools;36.0.0"
+      - name: Build native Go library
+        run: NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" make build-engine-android-arm64
+      - name: Build installable APK
+        run: |
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/Ferri-arm64.apk
+          cd dist
+          sha256sum Ferri-arm64.apk > SHA256SUMS.txt
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ferri-arm64
+          path: dist/
+      - name: Publish personal test build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$TAG" dist/Ferri-arm64.apk dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Ferri Android ARM64 test build" --notes "Unofficial build of the open-source Ferri fork. Debug-key signed unless a release keystore is configured. Not device-tested." --prerelease
