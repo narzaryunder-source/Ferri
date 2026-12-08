@@ -28,10 +28,14 @@ jobs:
         with:
           flutter-version: '3.38.4'
           channel: stable
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 11076708
       - name: Install Android NDK
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "ndk;28.2.13676358" "platforms;android-36" "build-tools;36.0.0"
+          sdkmanager --install "ndk;28.2.13676358" "platforms;android-36" "build-tools;36.0.0"
+          test -x "$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
       - name: Build native Go library
         run: NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" make build-engine-android-arm64
       - name: Build installable APK
