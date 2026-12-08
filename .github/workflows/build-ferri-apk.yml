@@ -24,10 +24,13 @@ jobs:
         with:
           go-version-file: engine/go.mod
           cache-dependency-path: engine/go.sum
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.38.4'
-          channel: stable
+      - name: Install pinned Flutter SDK
+        run: |
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 --output "$RUNNER_TEMP/flutter.tar.xz" https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.38.4-stable.tar.xz
+          tar -xJf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
+          rm "$RUNNER_TEMP/flutter.tar.xz"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
       - name: Set up Android SDK command-line tools
         uses: android-actions/setup-android@v3
         with:
